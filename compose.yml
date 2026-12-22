@@ -1,102 +1,124 @@
-name: tp-aos
+name: polyvian
 
 services:
-  # Base de données PostgreSQL pour le service Armory
-  armory-db:
+  # Base de donnees : un serveur, une base par service (voir init.sql)
+  postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: polyshop
-      POSTGRES_PASSWORD: polyshop
-      POSTGRES_DB: armory
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${POSTGRES_USER:-polyshop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-polyshop}
+      POSTGRES_DB: postgres
     volumes:
-      - armory_db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U polyshop -d armory"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-
-  # Base de données PostgreSQL pour le service Auth
-  auth-db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: polyshop
-      POSTGRES_PASSWORD: polyshop
-      POSTGRES_DB: auth
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5433:5432"
-    volumes:
-      - auth_db_data:/var/lib/postgresql/data
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U polyshop -d auth"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-polyshop}"]
       interval: 5s
-      timeout: 5s
-      retries: 5
+      timeout: 3s
+      retries: 10
 
-  # Migration et Seed pour Auth
+  # Redis : bus d'evenements (stream)
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Auth : creation du schema et seed, puis le conteneur s'arrete
   auth-migrate:
     build:
       context: ./auth
       target: build
     environment:
-      DATABASE_URL: postgresql://polyshop:polyshop@auth-db:5432/auth
-      JWT_SECRET: polyshop-super-secret-jwt-key-min-32-characters
-      JWT_ISSUER: polyshop-auth
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/auth
+    command: sh -c "npx prisma db push && npx tsx src/infrastructure/database/seed.ts"
     depends_on:
-      auth-db:
+      postgres:
         condition: service_healthy
-    command: >
-      sh -c "npx prisma db push --schema src/infrastructure/database/schema.prisma && npx tsx src/infrastructure/database/seed.ts"
 
-  # Migration et Seed pour Armory
+  # Service d'authentification
+  auth:
+    build: ./auth
+    ports:
+      - "3001:3000"
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/auth
+      JWT_SECRET: ${JWT_SECRET:-polyvian-secret-de-dev-au-moins-32-caracteres}
+      JWT_ISSUER: ${JWT_ISSUER:-polyshop-auth}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-migrate:
+        condition: service_completed_successfully
+
+  # Armory : creation du schema et seed des unites
   armory-migrate:
     build:
       context: ./armory
       target: build
     environment:
-      DATABASE_URL: postgresql://polyshop:polyshop@armory-db:5432/armory
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/armory
+    command: sh -c "npx prisma db push && npx tsx src/infrastructure/database/seed.ts"
     depends_on:
-      armory-db:
+      postgres:
         condition: service_healthy
-    command: >
-      sh -c "npx prisma db push --schema src/infrastructure/database/schema.prisma && npx tsx src/infrastructure/database/seed.ts"
 
-  # Microservice d'Authentification (Port hôte 3002)
-  auth:
-    build: ./auth
+  # Catalogue des unites
+  armory:
+    build: ./armory
     ports:
       - "3002:3000"
     environment:
       PORT: 3000
-      DATABASE_URL: postgresql://polyshop:polyshop@auth-db:5432/auth
-      JWT_SECRET: polyshop-super-secret-jwt-key-min-32-characters
-      JWT_ISSUER: polyshop-auth
-      CORS_ORIGINS: "*"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/armory
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
     depends_on:
-      auth-db:
-        condition: service_healthy
-      auth-migrate:
-        condition: service_completed_successfully
-
-  # Microservice Armory (Port hôte 3001)
-  armory:
-    build: ./armory
-    ports:
-      - "3001:3000"
-    environment:
-      PORT: 3000
-      DATABASE_URL: postgresql://polyshop:polyshop@armory-db:5432/armory
-      JWT_SECRET: polyshop-super-secret-jwt-key-min-32-characters
-      JWT_ISSUER: polyshop-auth
-      CORS_ORIGINS: "*"
-    depends_on:
-      armory-db:
+      postgres:
         condition: service_healthy
       armory-migrate:
         condition: service_completed_successfully
 
+  # Gateway nginx : seul point d'entree pour le front
+  gateway:
+    build: ./gateway
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      auth:
+        condition: service_healthy
+      armory:
+        condition: service_healthy
+
 volumes:
-  armory_db_data:
-  auth_db_data:
+  postgres_data:
+  redis_data:
