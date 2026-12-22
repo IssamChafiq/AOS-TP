@@ -31,60 +31,97 @@ Certaines parties sont sur des branches séparées, pas encore fusionnées dans 
 | Branche | Contenu |
 |---|---|
 | `main` | les 6 services, la gateway, compose, démo, CI |
-| `front` | interface web Vue.js (dossier `front/`), servie sur le port 5173 |
+| `front` | tout `main` + le front Vue.js en forme de jeu (dossier `front/`), servi sur le port 5173 |
 | `conseiller-tactique` | rapport de bataille écrit par un LLM (optionnel, sinon texte par défaut) |
 | `kubernetes-grafana` | route `/metrics`, Prometheus et Grafana, manifestes Kubernetes (kind) |
 
 Pour changer de branche : `git checkout <branche>`.
 
-## Lancer le projet
+Chaque branche part de `main` : sur une branche, on a tout le projet plus la partie en question.
 
-Prérequis : Docker (avec docker compose) et curl. Node 22 seulement pour lancer les tests ou le front en mode dev.
+## Lancer tout le projet pas à pas
+
+### 1. Prérequis
+
+- Docker avec docker compose (Docker Desktop sur Windows ou Mac).
+- git et curl.
+- Node 22, seulement pour lancer les tests ou le front en mode dev.
+
+Ports utilisés sur la machine : 8080 (gateway), 5173 (front), 3001 à 3006 (services, pour le debug), 5432 (Postgres), 6379 (Redis).
+
+### 2. Récupérer le code
 
 ```bash
 git clone https://github.com/IssamChafiq/AOS-TP.git
 cd AOS-TP
-docker compose up -d --build --wait
 ```
 
-`--wait` attend que tous les conteneurs soient en bonne santé. L'API est ensuite sur http://localhost:8080/api/v1.
-
-Deux variables utiles au lancement :
-
-- `POSTGRES_HOST_PORT=5433` si un Postgres tourne déjà sur le port 5432 de la machine.
-- `TURN_MIN_SECONDS=0` pour pouvoir finir les tours sans attendre 30 secondes (pratique pour la démo).
+Pour jouer dans le navigateur, on se place sur la branche du front :
 
 ```bash
-POSTGRES_HOST_PORT=5433 TURN_MIN_SECONDS=0 docker compose up -d --build --wait
+git checkout front
 ```
 
-La copie de `.env.example` en `.env` est facultative : compose a des valeurs par défaut.
+Sur `main`, tout marche aussi, mais sans interface web (on joue alors avec l'API ou le script de démo).
+
+### 3. Démarrer la stack
+
+```bash
+TURN_MIN_SECONDS=0 docker compose up -d --build --wait
+```
+
+- Le premier lancement construit toutes les images, ça prend quelques minutes.
+- `--wait` rend la main quand tous les conteneurs sont en bonne santé. Les conteneurs `*-migrate` créent les tables et les données de départ, puis s'arrêtent : c'est normal.
+- `TURN_MIN_SECONDS=0` permet de finir les tours sans attendre (sinon 30 secondes minimum entre deux fins de tour).
+- Si un Postgres tourne déjà sur le port 5432 de la machine, on ajoute `POSTGRES_HOST_PORT=5433` devant la commande.
+- La copie de `.env.example` en `.env` est facultative : compose a des valeurs par défaut.
+
+Pour vérifier que tout tourne :
+
+```bash
+docker compose ps
+```
+
+Tous les services doivent être `healthy`.
+
+### 4. Jouer (branche `front`)
+
+On ouvre http://localhost:5173.
+
+1. Sur l'écran titre, onglet « Engagement » : on crée un compte (email et mot de passe d'au moins 8 caractères). Chaque joueur commence avec 1000 pièces d'or.
+2. Onglet **Recrutement** : on ajoute des unités à l'ordre de réquisition (le panier), puis « Signer l'ordre ». La commande est traitée en arrière-plan (paiement, livraison) et le résultat s'affiche après une ou deux secondes.
+3. Onglet **Carte** : on clique sur un territoire pour voir sa défense, son revenu et la chance de victoire, puis « Lancer l'assaut ». Pour commencer, 10 Fantassins prennent « Colline 304 » (en haut à gauche) à coup sûr.
+4. Bouton **Fin du tour** (en haut) : on touche le revenu de base plus celui des territoires tenus, et les attaques sont remises à 2.
+5. Onglets **Armée** et **Rapports** : état de l'armée, commandes passées, historique des batailles.
+
+Pour voir un paiement refusé, on coche « Simuler un refus de paiement » avant de signer l'ordre : la commande passe en « ANNULÉ ».
 
 Compte admin créé au démarrage : `admin@polyvian.fr` / `admin1234`.
 
-### Documentation des API
+### 5. Utiliser l'API directement
 
-Chaque service a son swagger derrière la gateway : http://localhost:8080/docs/auth/, `/docs/armory/`, `/docs/cart/`, `/docs/inventory/`, `/docs/payment/`, `/docs/mission/`.
+L'API est sur http://localhost:8080/api/v1. Chaque service a son swagger derrière la gateway : http://localhost:8080/docs/auth/, `/docs/armory/`, `/docs/cart/`, `/docs/inventory/`, `/docs/payment/`, `/docs/mission/`.
 
-### Démo
+### 6. Lancer la démo automatique
 
 ```bash
 bash scripts/demo.sh
 ```
 
-Le script crée un joueur, achète des unités, attaque un territoire, finit le tour, teste un paiement refusé et affiche les derniers événements. Il s'arrête à la première erreur.
+Le script crée un joueur, achète des unités, attaque un territoire, finit le tour, teste un paiement refusé et affiche les derniers événements. Il s'arrête à la première erreur. La stack doit être lancée avec `TURN_MIN_SECONDS=0`.
 
-### Voir les événements
+### 7. Voir les événements et les logs
 
 ```bash
 docker compose exec redis redis-cli XRANGE polyshop:events - +
+docker compose logs inventory --tail 50
 ```
 
-### Arrêter
+### 8. Arrêter
 
 ```bash
 docker compose down       # garde les données
-docker compose down -v    # supprime aussi les données
+docker compose down -v    # supprime aussi les données (comptes, parties)
 ```
 
 ## Lancer les tests
@@ -97,24 +134,21 @@ npm ci
 npm test
 ```
 
-Même chose pour `auth`, `armory`, `inventory`, `payment` et `mission`. `npm run lint` et `npm run typecheck` existent aussi.
+Même chose pour `auth`, `armory`, `inventory`, `payment` et `mission`. `npm run lint` et `npm run typecheck` existent aussi. La CI GitHub Actions lance tout ça à chaque push sur `main`.
 
-## Lancer les parties sur les autres branches
+## Développer le front sans Docker (branche `front`)
 
-### Front (branche `front`)
-
-```bash
-git checkout front
-docker compose up -d --build --wait
-```
-
-Le front est sur http://localhost:5173 : écran titre, carte des territoires avec écran de bataille, caserne (recrutement), état-major et rapports de bataille. En mode dev, la stack doit tourner pour l'API :
+La stack doit tourner pour l'API, puis :
 
 ```bash
 cd front
 npm install
 npm run dev
 ```
+
+Le front de dev est sur http://localhost:5173 (arrêter d'abord le conteneur `front` avec `docker compose stop front`, sinon le port est pris). L'adresse de l'API se règle avec `VITE_API_URL` (par défaut `http://localhost:8080/api/v1`).
+
+## Les bonus sur les autres branches
 
 ### Conseiller tactique (branche `conseiller-tactique`)
 
@@ -148,3 +182,13 @@ Dans un cluster Kubernetes local (il faut `kind` et `kubectl`) :
 ```
 
 Le détail est dans `k8s/README.md` sur cette branche.
+
+## Problèmes courants
+
+| Problème | Solution |
+|---|---|
+| `port is already allocated` sur 5432 | lancer avec `POSTGRES_HOST_PORT=5433` |
+| un conteneur reste `unhealthy` | `docker compose logs <service> --tail 50`, puis relancer `docker compose up -d --wait` |
+| la commande reste « en cours » | vérifier que `inventory` tourne : `docker compose logs inventory --tail 50` |
+| « Fin du tour » refusée | la stack a été lancée sans `TURN_MIN_SECONDS=0` : attendre 30 s |
+| le front affiche des erreurs réseau | vérifier que la gateway répond : `curl http://localhost:8080/health` |
