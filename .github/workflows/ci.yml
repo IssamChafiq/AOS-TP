@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [auth, armory, cart, inventory, payment, mission]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    env:
+      # valeur bidon, juste pour que prisma generate puisse tourner
+      DATABASE_URL: postgresql://user:pass@localhost:5432/db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    needs: services
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [auth, armory, cart, inventory, payment, mission, gateway]
+    steps:
+      - uses: actions/checkout@v4
+      # on construit seulement l'image, sans la pousser
+      - run: docker build -t polyvian-${{ matrix.service }}:ci ${{ matrix.service }}

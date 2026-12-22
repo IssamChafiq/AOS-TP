@@ -159,6 +159,10 @@ npm run typecheck
 
 C'est la même chose pour `auth`, `armory`, `inventory`, `payment` et `mission`.
 
+## Intégration continue
+
+Le workflow `.github/workflows/ci.yml` tourne à chaque push sur `main` et à chaque pull request. Pour chacun des 6 services Node (en parallèle), il installe les dépendances, génère le client Prisma, puis lance le lint, le typecheck, les tests et le build. Ensuite, si tout est vert, il construit les images Docker des 6 services et de la gateway (sans les publier).
+
 ## Scénario de démo
 
 Quand la stack tourne :
