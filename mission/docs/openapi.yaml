@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: Polyvian Mission API
+  description: Service mission. Il garde la carte des territoires, les attaques et les tours de jeu.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Serveur local
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Territory:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        x: { type: integer }
+        y: { type: integer }
+        defense: { type: integer }
+        income: { type: integer, description: Or gagné à chaque fin de tour }
+        loot: { type: integer, description: Butin gagné en cas de victoire }
+        ownerId: { type: string, nullable: true, description: Id du joueur qui possède le territoire }
+    TerritoryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Territory' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    Loss:
+      type: object
+      properties:
+        unitId: { type: string }
+        qty: { type: integer }
+    Mission:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string }
+        territoryId: { type: string }
+        attackPower: { type: integer }
+        defense: { type: integer }
+        roll: { type: number, description: Jet aléatoire entre 0.8 et 1.2 }
+        success: { type: boolean }
+        losses:
+          type: array
+          items: { $ref: '#/components/schemas/Loss' }
+        loot: { type: integer }
+        report: { type: string }
+        createdAt: { type: string, format: date-time }
+    MissionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Mission' }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    CreateMission:
+      type: object
+      required: [territoryId]
+      properties:
+        territoryId: { type: string }
+    Player:
+      type: object
+      properties:
+        userId: { type: string }
+        turn: { type: integer }
+        attacksLeft: { type: integer }
+        territories:
+          type: array
+          items: { $ref: '#/components/schemas/Territory' }
+        incomePerTurn: { type: integer }
+        nextTurnAt: { type: string, format: date-time, nullable: true, description: Null si on peut finir le tour maintenant }
+    TurnResult:
+      type: object
+      properties:
+        turn: { type: integer, description: Le nouveau numéro de tour }
+        income: { type: integer }
+        attacksLeft: { type: integer }
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+security: []
+paths:
+  /api/v1/territories:
+    get:
+      summary: Liste des territoires (publique)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: sort, in: query, schema: { type: string, enum: [position, name, defense, income], default: position } }
+      responses:
+        '200':
+          description: Page de territoires
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TerritoryPage' }
+        '400': { description: Paramètres invalides }
+  /api/v1/territories/{id}:
+    get:
+      summary: Détail d'un territoire (publique)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Le territoire
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Territory' }
+        '404': { description: Territoire inconnu }
+  /api/v1/missions:
+    post:
+      summary: Attaquer un territoire
+      description: Lit les unités du joueur dans inventory, résout le combat, puis publie mission.resolved.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateMission' }
+      responses:
+        '201':
+          description: Mission résolue
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mission' }
+        '400': { description: Corps invalide }
+        '401': { description: Jeton manquant ou invalide }
+        '404': { description: Territoire inconnu }
+        '409': { description: Déjà propriétaire, plus d'attaque ou aucune unité }
+        '503': { description: Service inventory indisponible }
+    get:
+      summary: Mes missions, les plus récentes d'abord
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Page de missions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MissionPage' }
+        '400': { description: Paramètres invalides }
+        '401': { description: Jeton manquant ou invalide }
+  /api/v1/missions/{id}:
+    get:
+      summary: Détail d'une mission (propriétaire ou admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: La mission
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mission' }
+        '401': { description: Jeton manquant ou invalide }
+        '403': { description: Mission d'un autre joueur }
+        '404': { description: Mission inconnue }
+  /api/v1/players/me:
+    get:
+      summary: Mon état de joueur (tour, attaques, territoires, revenu)
+      description: L'état est créé au premier appel.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: État du joueur
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Player' }
+        '401': { description: Jeton manquant ou invalide }
+  /api/v1/turns/end:
+    post:
+      summary: Finir mon tour
+      description: Donne le revenu, remet les attaques et publie turn.ended.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Nouveau tour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TurnResult' }
+        '401': { description: Jeton manquant ou invalide }
+        '409': { description: Fin de tour trop rapide }

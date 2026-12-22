@@ -1,0 +1,49 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Territory {
+  id      String  @id
+  name    String
+  x       Int
+  y       Int
+  defense Int
+  income  Int
+  loot    Int
+  ownerId String?
+
+  @@map("territories")
+}
+
+model PlayerState {
+  userId          String    @id
+  turn            Int       @default(1)
+  attacksLeft     Int
+  lastTurnEndedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("player_states")
+}
+
+model Mission {
+  id            String   @id @default(uuid())
+  userId        String
+  territoryId   String
+  attackPower   Int
+  defense       Int
+  roll          Float
+  success       Boolean
+  losses        Json
+  loot          Int
+  report        String
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("missions")
+}
