@@ -27,3 +27,7 @@ npm-debug.log*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Code des autres groupes (voir vendor/README.md)
+vendor/*
+!vendor/README.md

@@ -30,4 +30,4 @@ Il est transmis aux services, qui le renvoient dans la reponse.
 
 ## Logs et CORS
 Les logs d'acces sont en JSON sur stdout. Le CORS est gere par les services
-(voir `docs/decisions/0002-cors-dans-les-services.md`).
+(voir `docs/decisions/0008-cors-dans-les-services.md`).

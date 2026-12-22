@@ -1,0 +1,16 @@
+# Remplacement du service payment par celui d'un autre groupe.
+# Utilisation :
+#   docker compose -f compose.yml -f compose.swap.yml up -d --build
+#
+# Mise en place :
+# - mettre le dépôt de l'autre groupe dans vendor/<groupe>-payment
+#   (puis changer le chemin "build" ci-dessous) ;
+# - il doit respecter le contrat de l'Annexe B ;
+# - il doit écouter sur le port 3000 ;
+# - il doit lire les mêmes variables d'environnement (DATABASE_URL, JWT_SECRET,
+#   JWT_ISSUER, REDIS_URL...) ;
+# - il doit exposer /health, car le healthcheck de compose.yml l'utilise.
+# Le service garde le nom "payment", donc PAYMENT_URL d'inventory ne change pas.
+services:
+  payment:
+    build: ./vendor/autre-groupe-payment
