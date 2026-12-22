@@ -6,6 +6,8 @@ import { z } from 'zod';
 const ConfigSchema = z.object({
   PORT: z.coerce.number().default(3000),
   DATABASE_URL: z.string().default('postgresql://polyshop:polyshop@localhost:5432/inventory'),
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+  EVENTS_STREAM: z.string().default('polyshop:events'),
   JWT_SECRET: z
     .string()
     .min(32, 'JWT_SECRET must be at least 32 characters long')
@@ -13,6 +15,10 @@ const ConfigSchema = z.object({
   JWT_ISSUER: z.string().default('polyshop-auth'),
   CORS_ORIGINS: z.string().default('*'),
   LOG_LEVEL: z.string().default('info'),
+  ARMORY_URL: z.string().default('http://localhost:3002'),
+  PAYMENT_URL: z.string().default('http://localhost:3005'),
+  HTTP_TIMEOUT_MS: z.coerce.number().default(2000),
+  HTTP_RETRIES: z.coerce.number().default(2),
   STARTING_GOLD: z.coerce.number().int().min(0).default(1000),
 });
 

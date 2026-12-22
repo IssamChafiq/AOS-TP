@@ -1,5 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { buildApp } from '../src/app.js';
+import type { CatalogUnit } from '../src/contexts/inventory/domain/armory-catalog.js';
+import type { PaymentRequest, PaymentResult } from '../src/contexts/inventory/domain/payment-gateway.js';
+import { InMemoryShopStore } from '../src/contexts/inventory/infrastructure/in-memory-shop.store.js';
+import { CheckoutOrder } from '../src/contexts/inventory/use-cases/checkout-order.js';
+import { EventHandlers } from '../src/contexts/inventory/use-cases/event-handlers.js';
 import type { Order } from '../src/contexts/inventory/domain/order.js';
 import { InMemoryInventoryRepository } from '../src/contexts/inventory/infrastructure/in-memory-inventory.repository.js';
 import { InMemoryOrderRepository } from '../src/contexts/inventory/infrastructure/in-memory-order.repository.js';
@@ -44,4 +49,49 @@ export function makeApp(checkReady?: () => Promise<void>) {
     checkReady,
   });
   return { app, orders, inventory };
+}
+
+// ---- Faux pour les tests du traitement des événements ----
+export class FakeEventPublisher {
+  events: { type: string; payload: Record<string, unknown>; requestId?: string }[] = [];
+
+  async publish(type: string, payload: object, requestId?: string): Promise<void> {
+    this.events.push({ type, payload: payload as Record<string, unknown>, requestId });
+  }
+}
+
+export class FakeArmory {
+  units = new Map<string, CatalogUnit>([
+    ['u-knight', { id: 'u-knight', name: 'Chevalier', category: 'infantry', attack: 10, price: 100 }],
+  ]);
+
+  async getUnit(unitId: string): Promise<CatalogUnit | null> {
+    return this.units.get(unitId) ?? null;
+  }
+}
+
+export class FakePayment {
+  status: 'SUCCEEDED' | 'FAILED' = 'SUCCEEDED';
+  calls: PaymentRequest[] = [];
+
+  async pay(request: PaymentRequest): Promise<PaymentResult> {
+    this.calls.push(request);
+    return { id: 'pay-1', status: this.status };
+  }
+}
+
+export function makeShop() {
+  const orders = new InMemoryOrderRepository();
+  const inventory = new InMemoryInventoryRepository();
+  const store = new InMemoryShopStore(orders, inventory);
+  const events = new FakeEventPublisher();
+  const armory = new FakeArmory();
+  const payment = new FakePayment();
+  const checkout = new CheckoutOrder(orders, inventory, store, armory, payment, events, STARTING_GOLD);
+  const handlers = new EventHandlers(checkout, store, STARTING_GOLD);
+  return { orders, inventory, store, events, armory, payment, handlers };
+}
+
+export function envelope(type: string, payload: object, id: string = crypto.randomUUID()) {
+  return { id, type, occurredAt: new Date().toISOString(), requestId: 'req-1', payload };
 }

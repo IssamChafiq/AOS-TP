@@ -188,6 +188,55 @@ services:
       armory:
         condition: service_healthy
 
+  # Inventory : creation du schema, puis le conteneur s'arrete
+  inventory-migrate:
+    build:
+      context: ./inventory
+      target: build
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/inventory
+    command: sh -c "npx prisma db push"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Commandes, portefeuille et unites possedees
+  inventory:
+    build: ./inventory
+    ports:
+      - "3004:3000"
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/inventory
+      REDIS_URL: redis://redis:6379
+      EVENTS_STREAM: ${EVENTS_STREAM:-polyshop:events}
+      JWT_SECRET: ${JWT_SECRET:-polyvian-secret-de-dev-au-moins-32-caracteres}
+      JWT_ISSUER: ${JWT_ISSUER:-polyshop-auth}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ARMORY_URL: http://armory:3000
+      PAYMENT_URL: http://payment:3000
+      HTTP_TIMEOUT_MS: ${HTTP_TIMEOUT_MS:-2000}
+      HTTP_RETRIES: ${HTTP_RETRIES:-2}
+      STARTING_GOLD: ${STARTING_GOLD:-1000}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      inventory-migrate:
+        condition: service_completed_successfully
+      armory:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+
   # Gateway nginx : seul point d'entree pour le front
   gateway:
     build: ./gateway
@@ -206,6 +255,8 @@ services:
       payment:
         condition: service_healthy
       cart:
+        condition: service_healthy
+      inventory:
         condition: service_healthy
 
 volumes:
