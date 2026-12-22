@@ -1,40 +1,29 @@
-# Dependencies
+# Dependances
 node_modules/
-*/node_modules/
 
-# Build outputs
+# Fichiers generes par le build
 dist/
-*/dist/
 build/
 coverage/
 
-# Environment files (secrets)
+# Variables d'environnement (secrets), sauf .env.example
 .env
-*/.env
 .env.local
 .env.*.local
 
-# Databases & Prisma cache
+# Bases de donnees locales
 *.db
 *.db-journal
-*/dev.db
-*/dev.db-journal
-src/generated/
-*/src/generated/
 
-# Explanations file excluded from push as requested
-EXPLICATIONS_TP.md
-explications_TP.md
-*explication*
-*EXPLICATION*
+# Code genere (Prisma)
+src/generated/
 
 # Logs
+*.log
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
 
-# System & IDE
-.DS_Store
-Thumbs.db
+# IDE et systeme
 .idea/
 .vscode/
+.DS_Store
+Thumbs.db
