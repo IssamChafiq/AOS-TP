@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info:
+  title: Polyvian Payment API
+  description: Service de paiement simulé. Le résultat est déterministe (succès par défaut, échec si simulate vaut fail).
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Serveur local
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Payment:
+      type: object
+      properties:
+        id: { type: string }
+        referenceId: { type: string }
+        userId: { type: string }
+        amountCents: { type: integer }
+        currency: { type: string, example: EUR }
+        status: { type: string, enum: [SUCCEEDED, FAILED] }
+        createdAt: { type: string, format: date-time }
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              message: { type: string }
+paths:
+  /health:
+    get:
+      summary: Le service tourne
+      responses:
+        '200':
+          description: Service opérationnel
+  /ready:
+    get:
+      summary: Le service est prêt (base de données joignable)
+      responses:
+        '200':
+          description: Service prêt
+        '503':
+          description: Base de données injoignable
+  /api/v1/payments:
+    post:
+      summary: Crée un paiement simulé
+      description: Idempotent sur (referenceId, utilisateur). Si le paiement existe déjà, il est renvoyé avec 200 et aucun événement n'est publié.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [referenceId, amountCents]
+              properties:
+                referenceId: { type: string }
+                amountCents: { type: integer, minimum: 1 }
+                currency: { type: string, default: EUR }
+                simulate: { type: string, enum: [succeed, fail] }
+      responses:
+        '201':
+          description: Paiement créé (en-tête Location)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '200':
+          description: Paiement déjà existant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          description: Données invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Jeton absent ou invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    get:
+      summary: Liste les paiements (les siens, ou tous pour un admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: referenceId, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Page de paiements, du plus récent au plus ancien
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payment'
+                  page: { type: integer }
+                  pageSize: { type: integer }
+                  total: { type: integer }
+        '400':
+          description: Paramètres invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Jeton absent ou invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/payments/{id}:
+    get:
+      summary: Détail d'un paiement (propriétaire ou admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Le paiement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          description: Jeton absent ou invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Ce paiement appartient à un autre utilisateur
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Paiement inconnu
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'

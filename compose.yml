@@ -103,6 +103,46 @@ services:
       armory-migrate:
         condition: service_completed_successfully
 
+  # Payment : creation du schema, puis le conteneur s'arrete
+  payment-migrate:
+    build:
+      context: ./payment
+      target: build
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/payment
+    command: sh -c "npx prisma db push"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Paiement simule
+  payment:
+    build: ./payment
+    ports:
+      - "3005:3000"
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-polyshop}:${POSTGRES_PASSWORD:-polyshop}@postgres:5432/payment
+      REDIS_URL: redis://redis:6379
+      EVENTS_STREAM: ${EVENTS_STREAM:-polyshop:events}
+      JWT_SECRET: ${JWT_SECRET:-polyvian-secret-de-dev-au-moins-32-caracteres}
+      JWT_ISSUER: ${JWT_ISSUER:-polyshop-auth}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      payment-migrate:
+        condition: service_completed_successfully
+
   # Gateway nginx : seul point d'entree pour le front
   gateway:
     build: ./gateway
@@ -117,6 +157,8 @@ services:
       auth:
         condition: service_healthy
       armory:
+        condition: service_healthy
+      payment:
         condition: service_healthy
 
 volumes:
