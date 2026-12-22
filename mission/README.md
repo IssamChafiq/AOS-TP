@@ -36,6 +36,11 @@ C'est le service inventory qui les consomme pour retirer les unités perdues et 
 
 Voir `.env.example` : `PORT`, `DATABASE_URL`, `REDIS_URL`, `EVENTS_STREAM`, `JWT_SECRET` (32 caractères minimum), `JWT_ISSUER`, `CORS_ORIGINS`, `LOG_LEVEL`, `INVENTORY_URL`, `HTTP_TIMEOUT_MS`, `HTTP_RETRIES`, `ATTACKS_PER_TURN`, `BASE_INCOME`, `TURN_MIN_SECONDS`.
 
+## Avec docker compose
+
+Le service est dans `compose.yml` (port 3006) et passe par la gateway : `http://localhost:8080/api/v1/...`, swagger sur `http://localhost:8080/docs/mission/`.
+`TURN_MIN_SECONDS` vaut 30 par défaut, on peut le mettre à 0 : `TURN_MIN_SECONDS=0 docker compose up -d`.
+
 ## Lancer
 
 ```
