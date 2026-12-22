@@ -1,122 +1,71 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { getToken, getTerritories, getPlayer, getInventory, getMissions, attack, endTurn } from '../api.js'
+import { game, refreshAll, refreshTerritories, refreshPlayer, refreshInventory, toast } from '../store.js'
+import { attack } from '../api.js'
+import MapBoard from '../components/map/MapBoard.vue'
+import TerritoryPanel from '../components/map/TerritoryPanel.vue'
+import BattleModal from '../components/map/BattleModal.vue'
 
-const logged = !!getToken()
-const territories = ref([])
-const player = ref(null)
-const gold = ref(null)
-const missions = ref([])
-const result = ref(null)
-const message = ref('')
-const error = ref('')
+const selectedId = ref(null)
+const busy = ref(false)
+const battle = ref(null)
+const capturedId = ref(null)
 
-// Grille 4x4 rangée par ligne (y) puis colonne (x)
-const cells = computed(() => {
-  const grid = []
-  for (let y = 0; y < 4; y++) {
-    for (let x = 0; x < 4; x++) {
-      grid.push(territories.value.find((t) => t.x === x && t.y === y) || null)
-    }
+const myId = computed(() => game.player?.userId ?? game.user?.id ?? null)
+const selected = computed(() => game.territories.find((t) => String(t.id) === String(selectedId.value)) || null)
+
+onMounted(async () => {
+  try {
+    if (!game.territories.length) await refreshTerritories()
+    if (!game.player) await refreshPlayer()
+    if (!game.inventory) await refreshInventory()
+  } catch (e) {
+    toast(e.message, 'error')
   }
-  return grid
 })
 
-function ownerClass(t) {
-  if (!t.ownerId) return 'free'
-  return player.value && t.ownerId === player.value.userId ? 'mine' : 'other'
-}
-
-const territoryName = (id) => (territories.value.find((t) => t.id === id) || {}).name || id
-const lossText = (losses) => (losses.length ? losses.map((l) => `${l.qty} x ${l.unitId}`).join(', ') : 'aucune')
-
-async function load() {
+async function launchAttack() {
+  const t = selected.value
+  if (!t || busy.value) return
+  busy.value = true
+  // copie des unités avant le combat pour nommer les pertes
+  const units = JSON.parse(JSON.stringify(game.inventory?.units || []))
+  const power = game.inventory?.attackPower || 0
   try {
-    if (logged) {
-      player.value = await getPlayer()
-      gold.value = (await getInventory()).gold
-      missions.value = (await getMissions({ page: 1, pageSize: 5 })).items
-    }
-    territories.value = (await getTerritories()).items
+    const mission = await attack(t.id)
+    battle.value = { mission, units, power, territory: { ...t } }
+    refreshAll()
   } catch (e) {
-    error.value = e.message
+    toast(e.message, 'error')
+  } finally {
+    busy.value = false
   }
 }
 
-async function doAttack(t) {
-  error.value = ''
-  message.value = ''
-  try {
-    result.value = await attack(t.id)
-    await load()
-  } catch (e) {
-    error.value = e.message
+async function closeBattle() {
+  const { mission, territory } = battle.value
+  battle.value = null
+  await refreshAll()
+  if (mission.success) {
+    capturedId.value = territory.id
+    setTimeout(() => { capturedId.value = null }, 2000)
   }
 }
-
-async function doEndTurn() {
-  error.value = ''
-  message.value = ''
-  try {
-    const r = await endTurn()
-    message.value = `Tour ${r.turn} : revenu de ${r.income}, ${r.attacksLeft} attaque(s) disponible(s).`
-    await load()
-  } catch (e) {
-    error.value = e.message
-  }
-}
-
-onMounted(load)
 </script>
 
 <template>
-  <h1>Carte</h1>
-  <p v-if="error" class="error">{{ error }}</p>
-  <p v-if="message" class="ok">{{ message }}</p>
-
-  <div v-if="logged && player" class="card">
-    Tour : <strong>{{ player.turn }}</strong> |
-    Attaques restantes : <strong>{{ player.attacksLeft }}</strong> |
-    Revenu par tour : <strong>{{ player.incomePerTurn }}</strong> |
-    Or : <strong>{{ gold }}</strong>
-    <button @click="doEndTurn">Fin du tour</button>
+  <div class="map-view">
+    <div class="board-wrap">
+      <MapBoard :territories="game.territories" :my-id="myId" :selected-id="selectedId"
+        :attack-power="game.inventory?.attackPower || 0" :captured-id="capturedId" @select="selectedId = $event" />
+    </div>
+    <TerritoryPanel :territory="selected" :my-id="myId" :player="game.player" :inventory="game.inventory"
+      :total="game.territories.length || 16" :busy="busy" @attack="launchAttack" />
+    <BattleModal v-if="battle" :result="battle" @close="closeBattle" />
   </div>
-
-  <div class="grid">
-    <template v-for="(t, i) in cells" :key="i">
-      <div v-if="t" :class="['cell', ownerClass(t)]">
-        <strong>{{ t.name }}</strong>
-        <span>Défense : {{ t.defense }}</span>
-        <span>Revenu : {{ t.income }}</span>
-        <button v-if="logged && ownerClass(t) !== 'mine'" @click="doAttack(t)">Attaquer</button>
-      </div>
-      <div v-else class="cell free muted">vide</div>
-    </template>
-  </div>
-  <p class="muted">Gris : libre, vert : à moi, rouge : autre joueur.</p>
-
-  <div v-if="result" :class="['card', result.success ? 'ok' : 'error']">
-    <strong>{{ result.success ? 'Victoire' : 'Défaite' }}</strong> sur {{ territoryName(result.territoryId) }}
-    <p>{{ result.report }}</p>
-    <p>Pertes : {{ lossText(result.losses) }} | Butin : {{ result.loot }}</p>
-  </div>
-
-  <template v-if="logged">
-    <h3>Dernières missions</h3>
-    <p v-if="!missions.length" class="muted">Aucune mission.</p>
-    <table v-else>
-      <thead>
-        <tr><th>Territoire</th><th>Résultat</th><th>Pertes</th><th>Butin</th><th>Rapport</th></tr>
-      </thead>
-      <tbody>
-        <tr v-for="m in missions" :key="m.id">
-          <td>{{ territoryName(m.territoryId) }}</td>
-          <td>{{ m.success ? 'Victoire' : 'Défaite' }}</td>
-          <td>{{ lossText(m.losses) }}</td>
-          <td>{{ m.loot }}</td>
-          <td>{{ m.report }}</td>
-        </tr>
-      </tbody>
-    </table>
-  </template>
 </template>
+
+<style scoped>
+.map-view { display: flex; gap: 16px; height: 100%; min-height: 0; }
+.board-wrap { flex: 1; min-width: 0; min-height: 0; }
+</style>

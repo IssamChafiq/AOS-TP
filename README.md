@@ -151,11 +151,13 @@ docker compose ps
 
 Après `docker compose up -d --build --wait`, le front est sur http://localhost:5173. Les pages :
 
-- `/connexion` : connexion et inscription
-- `/arsenal` : catalogue des unités, ajout au panier
-- `/panier` : panier et validation de la commande
-- `/polyvian` : or, unités possédées, commandes
-- `/carte` : carte des territoires, attaques, fin du tour
+- `/connexion` : écran titre, connexion et inscription
+- `/carte` : carte des territoires (SVG), fiche du territoire, chance de victoire, assaut avec écran de bataille
+- `/recrutement` : caserne (catalogue des unités) et ordre de réquisition (le panier, validation de la commande)
+- `/armee` : état-major (trésor, forces armées, territoires tenus, registre des commandes)
+- `/rapports` : rapports de bataille (historique des missions)
+
+Une barre en haut affiche l'or, la puissance, le tour, les attaques restantes et le revenu, avec le bouton « Fin du tour ».
 
 Pour le développer sans Docker (la stack doit tourner pour l'API) :
 

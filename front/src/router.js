@@ -1,18 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { getToken } from './api.js'
 import Login from './views/Login.vue'
-import Arsenal from './views/Arsenal.vue'
-import Cart from './views/Cart.vue'
-import Polyvian from './views/Polyvian.vue'
 import MapView from './views/MapView.vue'
+import Recruit from './views/Recruit.vue'
+import Army from './views/Army.vue'
+import Reports from './views/Reports.vue'
 
 const routes = [
-  { path: '/', redirect: () => (getToken() ? '/polyvian' : '/connexion') },
+  { path: '/', redirect: () => (getToken() ? '/carte' : '/connexion') },
   { path: '/connexion', component: Login, meta: { public: true } },
-  { path: '/arsenal', component: Arsenal },
-  { path: '/panier', component: Cart },
-  { path: '/polyvian', component: Polyvian },
-  { path: '/carte', component: MapView, meta: { public: true } },
+  { path: '/carte', component: MapView },
+  { path: '/recrutement', component: Recruit },
+  { path: '/armee', component: Army },
+  { path: '/rapports', component: Reports },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
 ]
 
 const router = createRouter({ history: createWebHistory(), routes })
