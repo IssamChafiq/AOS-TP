@@ -1,0 +1,34 @@
+import { z } from 'zod';
+
+/**
+ * Schéma de validation des variables d'environnement du service Cart
+ */
+const ConfigSchema = z.object({
+  PORT: z.coerce.number().default(3000),
+  DATABASE_URL: z.string().default('postgresql://polyshop:polyshop@localhost:5432/cart'),
+  REDIS_URL: z.string().default('redis://localhost:6379'),
+  EVENTS_STREAM: z.string().default('polyshop:events'),
+  JWT_SECRET: z
+    .string()
+    .min(32, 'JWT_SECRET must be at least 32 characters long')
+    .default('polyshop-super-secret-jwt-key-min-32-characters'),
+  JWT_ISSUER: z.string().default('polyshop-auth'),
+  CORS_ORIGINS: z.string().default('*'),
+  LOG_LEVEL: z.string().default('info'),
+  ARMORY_URL: z.string().default('http://localhost:3002'),
+  HTTP_TIMEOUT_MS: z.coerce.number().default(2000),
+  HTTP_RETRIES: z.coerce.number().default(2),
+});
+
+export type Config = z.infer<typeof ConfigSchema>;
+
+export function loadConfig(): Config {
+  const result = ConfigSchema.safeParse(process.env);
+  if (!result.success) {
+    console.error('Invalid environment variables:', result.error.format());
+    throw new Error('Invalid environment configuration');
+  }
+  return result.data;
+}
+
+export const config = loadConfig();

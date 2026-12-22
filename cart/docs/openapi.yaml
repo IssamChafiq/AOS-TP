@@ -1,0 +1,195 @@
+openapi: 3.0.3
+info:
+  title: Polyvian Cart API
+  description: Service panier. Chaque utilisateur a un panier ouvert (OPEN). Les prix viennent du service armory au moment de l'ajout.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Serveur local
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CartItem:
+      type: object
+      properties:
+        unitId: { type: string }
+        name: { type: string }
+        qty: { type: integer }
+        price: { type: integer }
+    Cart:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        status: { type: string, enum: [OPEN, CHECKED_OUT] }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        total: { type: integer, description: Somme de qty * price }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              message: { type: string }
+paths:
+  /health:
+    get:
+      summary: Le service tourne
+      responses:
+        '200':
+          description: Service opérationnel
+  /ready:
+    get:
+      summary: Le service est prêt (base de données joignable)
+      responses:
+        '200':
+          description: Service prêt
+        '503':
+          description: Base de données injoignable
+  /api/v1/cart:
+    get:
+      summary: Renvoie le panier ouvert de l'utilisateur (il est créé s'il n'existe pas)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Le panier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '401':
+          description: Jeton absent ou invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/cart/items:
+    post:
+      summary: Ajoute une unité au panier
+      description: Le nom et le prix sont lus dans armory. Si l'unité est déjà dans le panier, les quantités sont additionnées.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitId, qty]
+              properties:
+                unitId: { type: string }
+                qty: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Le panier mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '400':
+          description: Données invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Jeton absent ou invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Unité inconnue dans armory
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Armory injoignable après les tentatives
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/cart/items/{unitId}:
+    delete:
+      summary: Retire une unité du panier
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: unitId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Le panier mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '401':
+          description: Jeton absent ou invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: L'unité n'est pas dans le panier
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/cart/checkout:
+    post:
+      summary: Valide le panier
+      description: Le panier passe en CHECKED_OUT et l'événement cart.checked_out est publié. Le prochain GET /cart crée un nouveau panier.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                simulate: { type: string, enum: [fail], description: Fait échouer le paiement (pour les tests) }
+      responses:
+        '202':
+          description: Panier validé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+        '400':
+          description: Données invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: Jeton absent ou invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Le panier est vide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'

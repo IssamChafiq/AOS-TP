@@ -9,9 +9,11 @@ Point d'entree unique (nginx), expose sur http://localhost:8080.
 | `/api/v1/auth/*` | auth |
 | `/api/v1/units*` | armory |
 | `/api/v1/payments*` | payment |
+| `/api/v1/cart*` | cart |
 | `/docs/auth/` | swagger de auth |
 | `/docs/armory/` | swagger de armory |
 | `/docs/payment/` | swagger de payment |
+| `/docs/cart/` | swagger de cart |
 | `/health` | reponse de la gateway elle-meme |
 | autre `/api/*` | 404 `application/problem+json` |
 
