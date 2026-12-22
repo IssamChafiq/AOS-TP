@@ -53,3 +53,24 @@ npm run dev
 
 Le seed crée les 16 territoires. On peut le relancer sans perdre les conquêtes.
 Les tests utilisent des dépôts en mémoire : ni base de données, ni Docker, ni Redis.
+
+## Conseiller tactique (optionnel)
+
+Le champ `report` d'une mission peut être écrit par un LLM. Le résultat du combat reste calculé par le domaine : le LLM ne décide de rien, il raconte seulement la bataille.
+
+| Variable | Rôle |
+|---|---|
+| `ADVISOR_URL` | URL d'une API "chat completions" compatible OpenAI. Vide = désactivé |
+| `ADVISOR_API_KEY` | Clé envoyée en `Authorization: Bearer` |
+| `ADVISOR_MODEL` | Modèle demandé (`gpt-4o-mini` par défaut) |
+| `ADVISOR_TIMEOUT_MS` | Délai maximum de l'appel (3000 par défaut) |
+
+Le conseiller est utilisé seulement si `ADVISOR_URL` et `ADVISOR_API_KEY` sont remplis. Il y a un seul appel, sans nouvelle tentative. En cas d'erreur, de réponse vide ou de délai dépassé, on garde le texte par défaut et la mission réussit quand même (un warning est loggé, sans la clé).
+
+Exemples :
+
+```
+ADVISOR_URL=https://api.openai.com/v1/chat/completions ADVISOR_API_KEY=... docker compose up -d
+# Ollama en local (la clé peut être n'importe quel texte)
+ADVISOR_URL=http://host.docker.internal:11434/v1/chat/completions ADVISOR_API_KEY=ollama ADVISOR_MODEL=llama3.2 docker compose up -d
+```

@@ -3,6 +3,8 @@ import { buildApp } from '../src/app.js';
 import type { InventoryGateway, PlayerInventory } from '../src/contexts/mission/domain/inventory-gateway.js';
 import type { Territory } from '../src/contexts/mission/domain/territory.js';
 import { InMemoryGameData } from '../src/contexts/mission/infrastructure/in-memory-game.data.js';
+import type { BattleNarrator } from '../src/contexts/mission/domain/battle-narrator.js';
+import { TemplateNarrator } from '../src/contexts/mission/infrastructure/template-narrator.js';
 import { CreateMission } from '../src/contexts/mission/use-cases/create-mission.js';
 import { GetMission, ListMissions } from '../src/contexts/mission/use-cases/missions.js';
 import { EndTurn, GetPlayer } from '../src/contexts/mission/use-cases/player.js';
@@ -58,6 +60,7 @@ export interface TestOptions {
   baseIncome?: number;
   turnMinSeconds?: number;
   random?: () => number;
+  narrator?: BattleNarrator;
 }
 
 export function makeApp(options: TestOptions = {}) {
@@ -78,7 +81,7 @@ export function makeApp(options: TestOptions = {}) {
     useCases: {
       listTerritories: new ListTerritories(data),
       getTerritory: new GetTerritory(data),
-      createMission: new CreateMission(data, data, data, gateway, publisher, random, attacksPerTurn),
+      createMission: new CreateMission(data, data, data, gateway, publisher, random, attacksPerTurn, options.narrator ?? new TemplateNarrator()),
       listMissions: new ListMissions(data),
       getMission: new GetMission(data),
       getPlayer: new GetPlayer(data, data, rules),

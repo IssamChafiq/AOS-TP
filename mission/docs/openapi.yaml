@@ -52,7 +52,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Loss' }
         loot: { type: integer }
-        report: { type: string }
+        report: { type: string, description: "Rapport de bataille. Écrit par le conseiller tactique (LLM) s'il est configuré, sinon texte par défaut." }
         createdAt: { type: string, format: date-time }
     MissionPage:
       type: object

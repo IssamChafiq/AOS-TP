@@ -1,7 +1,9 @@
 import { config } from './config.js';
 import { buildApp } from './app.js';
 import { HttpInventoryGateway } from './contexts/mission/infrastructure/http-inventory-gateway.js';
+import { LlmNarrator } from './contexts/mission/infrastructure/llm-narrator.js';
 import { PrismaGameData } from './contexts/mission/infrastructure/prisma-game.data.js';
+import { TemplateNarrator } from './contexts/mission/infrastructure/template-narrator.js';
 import { CreateMission } from './contexts/mission/use-cases/create-mission.js';
 import { GetMission, ListMissions } from './contexts/mission/use-cases/missions.js';
 import { EndTurn, GetPlayer } from './contexts/mission/use-cases/player.js';
@@ -24,6 +26,17 @@ async function bootstrap() {
     timeoutMs: config.HTTP_TIMEOUT_MS,
     retries: config.HTTP_RETRIES,
   });
+  // Le conseiller LLM n'est utilisé que si l'URL et la clé sont données
+  const narrator =
+    config.ADVISOR_URL && config.ADVISOR_API_KEY
+      ? new LlmNarrator({
+          url: config.ADVISOR_URL,
+          apiKey: config.ADVISOR_API_KEY,
+          model: config.ADVISOR_MODEL,
+          timeoutMs: config.ADVISOR_TIMEOUT_MS,
+        })
+      : new TemplateNarrator();
+  logger.info(`Rapports de bataille : ${narrator instanceof LlmNarrator ? 'conseiller LLM' : 'texte par défaut'}`);
   const now = () => new Date();
   const rules = {
     attacksPerTurn: config.ATTACKS_PER_TURN,
@@ -35,7 +48,7 @@ async function bootstrap() {
     useCases: {
       listTerritories: new ListTerritories(data),
       getTerritory: new GetTerritory(data),
-      createMission: new CreateMission(data, data, data, inventory, events, Math.random, config.ATTACKS_PER_TURN),
+      createMission: new CreateMission(data, data, data, inventory, events, Math.random, config.ATTACKS_PER_TURN, narrator),
       listMissions: new ListMissions(data),
       getMission: new GetMission(data),
       getPlayer: new GetPlayer(data, data, rules),

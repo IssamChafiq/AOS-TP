@@ -21,6 +21,11 @@ const ConfigSchema = z.object({
   ATTACKS_PER_TURN: z.coerce.number().int().min(1).default(2),
   BASE_INCOME: z.coerce.number().int().min(0).default(100),
   TURN_MIN_SECONDS: z.coerce.number().int().min(0).default(30),
+  // Conseiller tactique (LLM, optionnel) : vide = désactivé
+  ADVISOR_URL: z.string().optional(),
+  ADVISOR_API_KEY: z.string().optional(),
+  ADVISOR_MODEL: z.string().default('gpt-4o-mini'),
+  ADVISOR_TIMEOUT_MS: z.coerce.number().int().min(1).default(3000),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

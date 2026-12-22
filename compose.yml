@@ -269,6 +269,9 @@ services:
       ATTACKS_PER_TURN: ${ATTACKS_PER_TURN:-2}
       BASE_INCOME: ${BASE_INCOME:-100}
       TURN_MIN_SECONDS: ${TURN_MIN_SECONDS:-30}
+      ADVISOR_URL: ${ADVISOR_URL:-}
+      ADVISOR_API_KEY: ${ADVISOR_API_KEY:-}
+      ADVISOR_MODEL: ${ADVISOR_MODEL:-gpt-4o-mini}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
       interval: 5s

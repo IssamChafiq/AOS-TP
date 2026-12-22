@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { logger } from '../../../infrastructure/logger.js';
 import type { EventPublisher } from '../../../shared/event-publisher.js';
+import { templateReport } from '../domain/battle-narrator.js';
+import type { BattleNarrator } from '../domain/battle-narrator.js';
 import { resolveCombat, rollFrom } from '../domain/combat.js';
 import type { GameStore } from '../domain/game.store.js';
 import type { InventoryGateway } from '../domain/inventory-gateway.js';
@@ -16,8 +18,6 @@ export interface CreateMissionInput {
   territoryId: string;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
-
 export class CreateMission {
   constructor(
     private readonly territories: TerritoryRepository,
@@ -26,7 +26,8 @@ export class CreateMission {
     private readonly inventory: InventoryGateway,
     private readonly events: EventPublisher,
     private readonly random: () => number,
-    private readonly attacksPerTurn: number
+    private readonly attacksPerTurn: number,
+    private readonly narrator: BattleNarrator
   ) {}
 
   async execute(input: CreateMissionInput): Promise<Mission> {
@@ -44,10 +45,25 @@ export class CreateMission {
     if (units.length === 0 || result.attackPower <= 0) throw new NoUnits();
 
     const lost = result.losses.reduce((sum, l) => sum + l.qty, 0);
-    const report =
-      `${result.success ? 'Victoire' : 'Défaite'} sur ${territory.name} : ` +
-      `puissance ${result.attackPower} x ${roll} contre une défense de ${territory.defense}. ` +
-      `Pertes : ${plural(lost, 'unité')}. Butin : ${result.loot} or.`;
+    const summary = {
+      territoryName: territory.name,
+      success: result.success,
+      attackPower: result.attackPower,
+      defense: territory.defense,
+      roll,
+      lost,
+      loot: result.loot,
+      units: units.map((u) => ({ name: u.name, qty: u.qty })),
+    };
+    // Le conseiller ne décide de rien : s'il échoue, on garde le texte de base
+    let report: string;
+    try {
+      report = (await this.narrator.narrate(summary, input.requestId)).trim();
+    } catch (err) {
+      logger.warn({ err, requestId: input.requestId }, 'Conseiller tactique indisponible, rapport par défaut');
+      report = '';
+    }
+    if (!report) report = templateReport(summary);
 
     const mission: Mission = {
       id: randomUUID(),

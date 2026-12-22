@@ -20,7 +20,7 @@ Le projet est écrit en micro-services Node/TypeScript. Tout passe par une passe
 | cart | 3003 | Panier et validation de l'achat (checkout) |
 | inventory | 3004 | Service central : commandes, portefeuille d'or, unités possédées |
 | payment | 3005 | Paiement simulé (contrat de l'Annexe B) |
-| mission | 3006 | Territoires, attaques et tours de jeu |
+| mission | 3006 | Territoires, attaques et tours de jeu (rapport LLM optionnel) |
 
 Il y a aussi un `postgres:17-alpine` (un seul serveur, une base par service, créées par `infra/postgres/init.sql`) et un `redis:7-alpine` pour le stream d'événements `polyshop:events`. Le groupe de consommateurs s'appelle `inventory`.
 
@@ -263,6 +263,7 @@ Le service du groupe doit écouter sur le port 3000, exposer `/health` et lire l
 - inventory marque un événement dans `processed_events` après le traitement : en cas de crash entre les deux, l'événement peut être rejoué.
 - Si Redis est en panne au moment du checkout, le panier est validé mais l'événement n'est pas publié (l'erreur est loguée).
 - Le combat est simplifié (voir l'ADR 0007) : un seul jet de dé par attaque.
+- Le conseiller tactique (rapport de bataille écrit par un LLM) est optionnel et désactivé par défaut. Sans clé ou en cas d'erreur, on garde le texte par défaut (voir l'ADR 0009).
 - Pas de front pour l'instant : on joue avec l'API.
 
 ## Structure du dépôt
