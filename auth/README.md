@@ -12,6 +12,8 @@ Service d'authentification. Il crée les comptes, vérifie les mots de passe (Ar
 
 Aussi : `/health`, `/ready` et la documentation sur `/docs`.
 
+`/metrics` expose les métriques Prometheus (non routé par la gateway, lu directement par Prometheus).
+
 ## Seed
 
 `npm run db:seed` crée (ou met à jour) un compte admin : `admin@polyvian.fr` / `admin1234`. Avec docker compose, le seed est lancé par le conteneur `auth-migrate`.

@@ -7,6 +7,7 @@ import type { InventoryUseCases } from './contexts/inventory/use-cases/index.js'
 import { errorHandler } from './infrastructure/http/error-handler.js';
 import { requestId } from './infrastructure/http/request-id.js';
 import { httpLogger } from './infrastructure/logger.js';
+import { metricsHandler, metricsMiddleware } from './infrastructure/metrics.js';
 
 export interface AppDeps {
   useCases: InventoryUseCases;
@@ -25,6 +26,10 @@ export function buildApp(deps: AppDeps) {
 
   app.use(requestId);
   app.use(httpLogger);
+  app.use(metricsMiddleware);
+
+  // Lu par Prometheus, avant le rate limit pour ne jamais recevoir de 429
+  app.get('/metrics', metricsHandler);
   app.use(helmet());
 
   const allowedOrigins =

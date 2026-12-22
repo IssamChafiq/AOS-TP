@@ -12,6 +12,7 @@ Service de paiement simulé. Il ne parle à aucune vraie banque.
 - `GET /api/v1/payments/:id` (propriétaire ou admin)
 - `GET /api/v1/payments?referenceId=&page=&pageSize=`
 - `/health`, `/ready`, `/docs`
+- `/metrics` expose les métriques Prometheus (non routé par la gateway, lu directement par Prometheus).
 
 ## Événements
 Publiés dans le stream Redis `EVENTS_STREAM` : `payment.succeeded` et `payment.failed`.

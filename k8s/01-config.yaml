@@ -1,0 +1,33 @@
+# Variables partagees (pas de secret ici)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: polyvian-config
+  namespace: polyvian
+data:
+  PORT: "3000"
+  EVENTS_STREAM: polyshop:events
+  JWT_ISSUER: polyshop-auth
+  CORS_ORIGINS: http://localhost:5173
+  LOG_LEVEL: info
+  REDIS_URL: redis://redis:6379
+  HTTP_TIMEOUT_MS: "2000"
+  HTTP_RETRIES: "2"
+---
+# Attention : valeurs de dev seulement, en clair dans le depot.
+# Ne jamais utiliser ces secrets en production.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: polyvian-secret
+  namespace: polyvian
+type: Opaque
+stringData:
+  JWT_SECRET: polyvian-secret-de-dev-au-moins-32-caracteres
+  POSTGRES_PASSWORD: polyshop
+  DATABASE_URL_AUTH: postgresql://polyshop:polyshop@postgres:5432/auth
+  DATABASE_URL_ARMORY: postgresql://polyshop:polyshop@postgres:5432/armory
+  DATABASE_URL_PAYMENT: postgresql://polyshop:polyshop@postgres:5432/payment
+  DATABASE_URL_CART: postgresql://polyshop:polyshop@postgres:5432/cart
+  DATABASE_URL_INVENTORY: postgresql://polyshop:polyshop@postgres:5432/inventory
+  DATABASE_URL_MISSION: postgresql://polyshop:polyshop@postgres:5432/mission

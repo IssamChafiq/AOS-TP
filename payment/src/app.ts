@@ -7,6 +7,7 @@ import type { PaymentUseCases } from './contexts/payment/use-cases/index.js';
 import { errorHandler } from './infrastructure/http/error-handler.js';
 import { requestId } from './infrastructure/http/request-id.js';
 import { httpLogger } from './infrastructure/logger.js';
+import { metricsHandler, metricsMiddleware } from './infrastructure/metrics.js';
 
 export interface AppDeps {
   useCases: PaymentUseCases;
@@ -28,6 +29,10 @@ export function buildApp(deps: AppDeps) {
   // Id de requête puis logs HTTP
   app.use(requestId);
   app.use(httpLogger);
+  app.use(metricsMiddleware);
+
+  // Lu par Prometheus, avant le rate limit pour ne jamais recevoir de 429
+  app.get('/metrics', metricsHandler);
 
   // En-têtes de sécurité HTTP (Protection XSS, Clickjacking, MIME sniffing, etc.)
   app.use(helmet());

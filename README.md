@@ -145,6 +145,23 @@ docker compose ps
 - Pour la démo, on met `TURN_MIN_SECONDS=0` (par défaut il faut attendre 30 secondes entre deux fins de tour) : `TURN_MIN_SECONDS=0 docker compose up -d --build --wait`.
 - Pour arrêter : `docker compose down`. Pour effacer aussi les données (Postgres et Redis) : `docker compose down -v`.
 
+## Supervision (Prometheus et Grafana)
+
+Chaque service expose `GET /metrics` (format Prometheus). Cette route est interne : la gateway ne la route pas. Prometheus et Grafana sont dans un profil de `compose.yml`, donc ils ne démarrent pas avec un simple `docker compose up`.
+
+```bash
+docker compose --profile monitoring up -d --build --wait
+```
+
+- Prometheus : http://localhost:9090 (voir `Status > Targets`, les 6 services doivent être `UP`).
+- Grafana : http://localhost:3010 (accès anonyme en lecture, compte `admin` avec `GRAFANA_ADMIN_PASSWORD`, `admin` par défaut).
+
+Le dashboard "Polyvian" est chargé automatiquement. Il affiche 4 graphiques par service : requêtes par seconde, latence p95, erreurs 5xx par seconde et mémoire. Les fichiers sont dans `infra/monitoring/` (voir l'ADR 0010). Pour arrêter : `docker compose --profile monitoring down`.
+
+## Déploiement Kubernetes (kind)
+
+La stack peut aussi tourner dans un cluster Kubernetes local avec kind : `./scripts/k8s-up.sh`, puis `./scripts/k8s-down.sh` pour tout supprimer. Les prérequis, les ports et les limites sont dans [k8s/README.md](k8s/README.md).
+
 ## Tester
 
 Chaque service a ses tests, sans Docker (dépôts en mémoire, faux publisher d'événements). Par exemple pour cart :
@@ -277,8 +294,12 @@ Le service du groupe doit écouter sur le port 3000, exposer `/health` et lire l
 ├── mission/         # territoires, attaques, tours
 ├── gateway/         # nginx (routes, rate limit, request-id)
 ├── infra/postgres/  # init.sql (création des bases)
-├── docs/decisions/  # décisions d'architecture (ADR 0001 à 0008)
+├── infra/monitoring/ # config Prometheus et Grafana, dashboard
+├── k8s/             # manifestes Kubernetes (kind)
+├── docs/decisions/  # décisions d'architecture (ADR 0001 à 0008 et 0010)
 ├── scripts/demo.sh  # scénario de démo de bout en bout
+├── scripts/k8s-up.sh    # déploie sur kind
+├── scripts/k8s-down.sh  # supprime le cluster kind
 ├── vendor/          # code des autres groupes (non versionné)
 ├── compose.yml      # la stack complète
 ├── compose.swap.yml # remplace payment par celui d'un autre groupe

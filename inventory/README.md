@@ -14,6 +14,8 @@ Il lit aussi le Redis Stream `polyshop:events` (consumer group `inventory`) et g
 
 Aussi : `/health`, `/ready` et la documentation sur `/docs`.
 
+`/metrics` expose les métriques Prometheus (non routé par la gateway, lu directement par Prometheus).
+
 ## Événements
 
 Consommés :

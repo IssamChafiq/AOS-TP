@@ -25,6 +25,8 @@ Pour attaquer, il lit les unités du joueur dans le service inventory (appel HTT
 
 Aussi : `/health`, `/ready` et la documentation sur `/docs`.
 
+`/metrics` expose les métriques Prometheus (non routé par la gateway, lu directement par Prometheus).
+
 ## Événements publiés
 
 - `mission.resolved` : `{ missionId, userId, territoryId, success, losses, loot }`

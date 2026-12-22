@@ -14,6 +14,7 @@ Service panier. Chaque utilisateur a un panier ouvert (`OPEN`). Quand il valide,
 - `DELETE /api/v1/cart/items/:unitId`
 - `POST /api/v1/cart/checkout` avec `{ simulate?: "fail" }` (202)
 - `/health`, `/ready`, `/docs`
+- `/metrics` expose les métriques Prometheus (non routé par la gateway, lu directement par Prometheus).
 
 ## Événements
 Publié dans le stream Redis `EVENTS_STREAM` : `cart.checked_out`.

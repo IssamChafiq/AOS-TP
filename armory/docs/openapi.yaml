@@ -7,6 +7,16 @@ servers:
   - url: http://localhost:3000
     description: Serveur local
 paths:
+  /metrics:
+    get:
+      summary: Métriques Prometheus (non routé par la gateway)
+      responses:
+        '200':
+          description: Métriques au format texte Prometheus
+          content:
+            text/plain:
+              schema:
+                type: string
   /health:
     get:
       summary: Le service tourne

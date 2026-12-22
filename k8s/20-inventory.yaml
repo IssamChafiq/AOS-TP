@@ -1,0 +1,96 @@
+# inventory : creation du schema (Job) puis le service
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: inventory-migrate
+  namespace: polyvian
+spec:
+  # on reessaie tant que postgres n'est pas pret
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: polyvian/inventory-migrate:local
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "npx prisma db push"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: polyvian-secret
+                  key: DATABASE_URL_INVENTORY
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  namespace: polyvian
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory
+  template:
+    metadata:
+      labels:
+        app: inventory
+    spec:
+      containers:
+        - name: inventory
+          image: polyvian/inventory:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: polyvian-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: polyvian-secret
+                  key: DATABASE_URL_INVENTORY
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: polyvian-secret
+                  key: JWT_SECRET
+            - name: ARMORY_URL
+              value: "http://armory:3000"
+            - name: PAYMENT_URL
+              value: "http://payment:3000"
+            - name: STARTING_GOLD
+              value: "1000"
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 3000
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+  namespace: polyvian
+spec:
+  selector:
+    app: inventory
+  ports:
+    - port: 3000
+      targetPort: 3000

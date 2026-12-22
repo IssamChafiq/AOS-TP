@@ -1,0 +1,15 @@
+# Prometheus : on lit /metrics de chaque service toutes les 15 secondes
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: polyvian
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - auth:3000
+          - armory:3000
+          - payment:3000
+          - cart:3000
+          - inventory:3000
+          - mission:3000

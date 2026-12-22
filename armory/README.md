@@ -11,6 +11,7 @@ Il est public et en lecture seule : pas de JWT, pas de route d'écriture.
 | GET | `/api/v1/units/:id` | Détail d'une unité (ETag, 304 avec `If-None-Match`) |
 | GET | `/health` | Le service tourne |
 | GET | `/ready` | La base répond (503 sinon) |
+| GET | `/metrics` | Métriques Prometheus (non routé par la gateway, lu directement par Prometheus) |
 | GET | `/docs` | Documentation Swagger |
 
 Une unité : `{ id, name, category, attack, price, description }`. Le prix est en pièces d'or.
