@@ -108,7 +108,7 @@ git checkout front
 docker compose up -d --build --wait
 ```
 
-Le front est sur http://localhost:5173 (connexion, arsenal, panier, état du joueur, carte). En mode dev, la stack doit tourner pour l'API :
+Le front est sur http://localhost:5173 : écran titre, carte des territoires avec écran de bataille, caserne (recrutement), état-major et rapports de bataille. En mode dev, la stack doit tourner pour l'API :
 
 ```bash
 cd front
