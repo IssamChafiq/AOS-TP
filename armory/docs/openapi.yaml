@@ -1,0 +1,188 @@
+openapi: 3.0.3
+info:
+  title: Armory API
+  description: Catalogue public (lecture seule) des unités militaires du jeu.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Serveur local
+paths:
+  /health:
+    get:
+      summary: Le service tourne
+      responses:
+        '200':
+          description: Service opérationnel
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  service:
+                    type: string
+                    example: armory
+  /ready:
+    get:
+      summary: Le service est prêt (base de données joignable)
+      responses:
+        '200':
+          description: Base de données joignable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        '503':
+          description: Base de données injoignable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/units:
+    get:
+      summary: Liste paginée des unités
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          description: Taille de page (100 maximum)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: q
+          in: query
+          description: Recherche dans le nom (sans tenir compte de la casse)
+          schema:
+            type: string
+        - name: sort
+          in: query
+          description: Champ de tri (croissant)
+          schema:
+            type: string
+            enum: [name, price, attack]
+            default: name
+        - name: category
+          in: query
+          description: Filtre par catégorie
+          schema:
+            $ref: '#/components/schemas/Category'
+      responses:
+        '200':
+          description: Une page d'unités
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page'
+        '400':
+          description: Paramètres invalides
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/units/{id}:
+    get:
+      summary: Détail d'une unité
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          description: ETag reçu précédemment
+          schema:
+            type: string
+      responses:
+        '200':
+          description: L'unité
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+        '304':
+          description: L'unité n'a pas changé
+        '404':
+          description: Unité inconnue
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  schemas:
+    Category:
+      type: string
+      enum: [infanterie, blinde, aviation, soutien]
+    Unit:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          example: Fantassin
+        category:
+          $ref: '#/components/schemas/Category'
+        attack:
+          type: integer
+          example: 5
+        price:
+          type: integer
+          description: Prix en pièces d'or
+          example: 50
+        description:
+          type: string
+    Page:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Unit'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+    Problem:
+      type: object
+      description: Erreur au format RFC 7807
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          description: Détail des erreurs de validation (400)
+          items:
+            type: object
+            properties:
+              path:
+                type: string
+              message:
+                type: string
