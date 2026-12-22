@@ -1,0 +1,159 @@
+openapi: 3.0.3
+info:
+  title: Polyvian Inventory API
+  description: Service inventaire. Il garde les commandes, le portefeuille d'or et les unités possédées de chaque joueur.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Serveur local
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    OrderItem:
+      type: object
+      properties:
+        unitId: { type: string }
+        name: { type: string }
+        attack: { type: integer }
+        qty: { type: integer }
+        price: { type: integer }
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string }
+        cartId: { type: string }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+        total: { type: integer }
+        status: { type: string, enum: [PENDING, PAID, DELIVERED, CANCELLED] }
+        reason:
+          type: string
+          enum: [PRICE_MISMATCH, UNKNOWN_UNIT, INSUFFICIENT_GOLD, PAYMENT_FAILED]
+          description: Présente seulement si la commande est annulée
+        paymentId: { type: string, description: Présent seulement si la commande est payée }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OrderPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    Summary:
+      type: object
+      properties:
+        totalOrders: { type: integer }
+        byStatus:
+          type: object
+          properties:
+            PENDING: { type: integer }
+            PAID: { type: integer }
+            DELIVERED: { type: integer }
+            CANCELLED: { type: integer }
+        totalSpent: { type: integer, description: Somme des totaux des commandes PAID et DELIVERED }
+    OwnedUnit:
+      type: object
+      properties:
+        unitId: { type: string }
+        name: { type: string }
+        category: { type: string }
+        attack: { type: integer }
+        qty: { type: integer }
+    Inventory:
+      type: object
+      properties:
+        userId: { type: string }
+        gold: { type: integer }
+        units:
+          type: array
+          items:
+            $ref: '#/components/schemas/OwnedUnit'
+        attackPower: { type: integer, description: Somme de qty * attack }
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      summary: Le service tourne
+      security: []
+      responses:
+        '200': { description: OK }
+  /ready:
+    get:
+      summary: Le service est prêt (base joignable)
+      security: []
+      responses:
+        '200': { description: Prêt }
+        '503': { description: Base injoignable }
+  /api/v1/orders:
+    get:
+      summary: Mes commandes (paginées)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - name: sort
+          in: query
+          description: createdAt = plus récentes d'abord, total = plus chères d'abord
+          schema: { type: string, enum: [createdAt, total], default: createdAt }
+      responses:
+        '200':
+          description: Page de commandes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { description: Paramètres invalides }
+        '401': { description: Jeton manquant ou invalide }
+  /api/v1/orders/me/summary:
+    get:
+      summary: Résumé de mes commandes
+      responses:
+        '200':
+          description: Résumé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Summary' }
+        '401': { description: Jeton manquant ou invalide }
+  /api/v1/orders/{id}:
+    get:
+      summary: Détail d'une commande (propriétaire ou admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: La commande
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { description: Jeton manquant ou invalide }
+        '403': { description: Commande d'un autre utilisateur }
+        '404': { description: Commande inconnue }
+  /api/v1/inventory/me:
+    get:
+      summary: Mon inventaire (or, unités, puissance d'attaque)
+      description: Le portefeuille est créé au premier appel avec l'or de départ.
+      responses:
+        '200':
+          description: Inventaire
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Inventory' }
+        '401': { description: Jeton manquant ou invalide }

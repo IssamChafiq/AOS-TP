@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Order {
+  id        String   @id @default(uuid())
+  userId    String
+  cartId    String   @unique
+  items     Json
+  total     Int
+  status    String
+  reason    String?
+  paymentId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("orders")
+}
+
+model Wallet {
+  userId    String   @id
+  gold      Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("wallets")
+}
+
+model OwnedUnit {
+  userId   String
+  unitId   String
+  name     String
+  category String
+  attack   Int
+  qty      Int
+
+  @@id([userId, unitId])
+  @@map("owned_units")
+}
+
+model ProcessedEvent {
+  eventId     String   @id
+  processedAt DateTime @default(now())
+
+  @@map("processed_events")
+}
