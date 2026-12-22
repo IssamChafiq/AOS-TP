@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Escouade Auth API
+  title: Polyvian Auth API
   description: Service d'authentification (inscription, connexion, profil) avec jetons JWT.
   version: 1.0.0
 servers:

@@ -8,7 +8,7 @@ import { getPrismaClient } from './client.js';
 async function main() {
   const prisma = getPrismaClient();
   const hasher = new Argon2PasswordHasher();
-  const email = 'admin@escouade.fr';
+  const email = 'admin@polyvian.fr';
   const passwordHash = await hasher.hash('admin1234');
 
   await prisma.user.upsert({
