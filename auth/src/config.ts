@@ -10,8 +10,9 @@ const ConfigSchema = z.object({
     .min(32, 'JWT_SECRET must be at least 32 characters long')
     .default('polyshop-super-secret-jwt-key-min-32-characters'),
   JWT_ISSUER: z.string().default('polyshop-auth'),
-  DATABASE_URL: z.string().default('file:./dev.db'),
+  DATABASE_URL: z.string().default('postgresql://polyshop:polyshop@localhost:5432/auth'),
   CORS_ORIGINS: z.string().default('*'),
+  LOG_LEVEL: z.string().default('info'),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

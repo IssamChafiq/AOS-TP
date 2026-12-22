@@ -4,7 +4,7 @@ import type { UserRepository } from '../domain/user.repository.js';
 
 /**
  * Implémentation du UserRepository basée sur Prisma ORM.
- * Fonctionne indifféremment avec SQLite ou PostgreSQL.
+ * Fonctionne avec PostgreSQL.
  */
 export class PrismaUserRepository implements UserRepository {
   constructor(private readonly prisma: PrismaClient) {}

@@ -48,7 +48,7 @@ services:
       auth-db:
         condition: service_healthy
     command: >
-      sh -c "npx prisma db push --schema src/infrastructure/database/schema.postgres.prisma && npx tsx src/infrastructure/database/seed.ts"
+      sh -c "npx prisma db push --schema src/infrastructure/database/schema.prisma && npx tsx src/infrastructure/database/seed.ts"
 
   # Migration et Seed pour Product
   product-migrate:

@@ -5,12 +5,16 @@ import helmet from 'helmet';
 import { buildAuthRouter } from './contexts/auth/infrastructure/auth.routes.js';
 import type { AuthUseCases } from './contexts/auth/use-cases/index.js';
 import { errorHandler } from './infrastructure/http/error-handler.js';
+import { requestId } from './infrastructure/http/request-id.js';
+import { httpLogger } from './infrastructure/logger.js';
 
 export interface AppDeps {
   useCases: AuthUseCases;
   jwtSecret: string;
   jwtIssuer: string;
   corsOrigins?: string;
+  // Vérifie que la base répond (par défaut : toujours prêt, utile en test)
+  checkReady?: () => Promise<void>;
 }
 
 /**
@@ -21,11 +25,18 @@ export interface AppDeps {
 export function buildApp(deps: AppDeps) {
   const app = express();
 
+  // Id de requête puis logs HTTP
+  app.use(requestId);
+  app.use(httpLogger);
+
   // En-têtes de sécurité HTTP (Protection XSS, Clickjacking, MIME sniffing, etc.)
   app.use(helmet());
 
   // Gestion du Cross-Origin Resource Sharing (CORS)
-  const allowedOrigins = deps.corsOrigins === '*' ? '*' : deps.corsOrigins?.split(',') ?? '*';
+  const allowedOrigins =
+    !deps.corsOrigins || deps.corsOrigins === '*'
+      ? '*'
+      : deps.corsOrigins.split(',').map((o) => o.trim());
   app.use(cors({ origin: allowedOrigins }));
 
   // Protection contre le déni de service et le bruteforce (Rate Limiting)
@@ -41,13 +52,25 @@ export function buildApp(deps: AppDeps) {
   // Parsing JSON avec limite de charge utile stricte
   app.use(express.json({ limit: '100kb' }));
 
-  // Point de contrôle de santé (Health Check)
+  // Le service tourne (sans base de données)
   app.get('/health', (_req, res) => {
-    res.json({
-      status: 'ok',
-      service: 'auth',
-      uptime: process.uptime(),
-    });
+    res.json({ status: 'ok', service: 'auth' });
+  });
+
+  // Le service est prêt si la base répond
+  app.get('/ready', async (req, res) => {
+    try {
+      await (deps.checkReady?.() ?? Promise.resolve());
+      res.json({ status: 'ready' });
+    } catch {
+      res.status(503).type('application/problem+json').json({
+        type: 'https://polyshop.fr/problems/not-ready',
+        title: 'Service Unavailable',
+        status: 503,
+        detail: 'La base de données est injoignable',
+        instance: req.originalUrl,
+      });
+    }
   });
 
   // Montage des routes d'authentification

@@ -4,8 +4,8 @@ import { RegisterUser } from '../../src/contexts/auth/use-cases/register-user.js
 import { LoginUser } from '../../src/contexts/auth/use-cases/login-user.js';
 import { GetMe } from '../../src/contexts/auth/use-cases/get-me.js';
 import { EmailAlreadyUsed, InvalidCredentials, UserNotFound } from '../../src/contexts/auth/domain/user.errors.js';
-import { PasswordHasher } from '../../src/contexts/auth/domain/password-hasher.js';
-import { TokenIssuer } from '../../src/contexts/auth/domain/token-issuer.js';
+import type { PasswordHasher } from '../../src/contexts/auth/domain/password-hasher.js';
+import type { TokenIssuer } from '../../src/contexts/auth/domain/token-issuer.js';
 
 describe('Auth Use Cases (Tests Unitaires)', () => {
   let userRepo: InMemoryUserRepository;
