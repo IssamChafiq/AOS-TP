@@ -8,7 +8,7 @@ Avec ces unités, on attaque des territoires sur une carte de 4x4 cases. Une att
 - Défaite : on perd 30 % des unités (arrondi haut).
 - Fin de tour : on touche `BASE_INCOME` (100) plus le revenu de chaque territoire possédé.
 
-Le projet est écrit en micro-services Node/TypeScript. Tout passe par une passerelle nginx sur `http://localhost:8080`. Il n'y a pas encore de front : on utilise l'API (swagger, curl ou le script de démo).
+Le projet est écrit en micro-services Node/TypeScript. Tout passe par une passerelle nginx sur `http://localhost:8080`. Un front Vue (`front/`) permet de jouer dans le navigateur. On peut aussi utiliser l'API directement (swagger, curl ou le script de démo).
 
 ## Architecture
 
@@ -21,12 +21,14 @@ Le projet est écrit en micro-services Node/TypeScript. Tout passe par une passe
 | inventory | 3004 | Service central : commandes, portefeuille d'or, unités possédées |
 | payment | 3005 | Paiement simulé (contrat de l'Annexe B) |
 | mission | 3006 | Territoires, attaques et tours de jeu |
+| front (nginx) | 5173 | Interface web Vue, appelle l'API via la gateway |
 
 Il y a aussi un `postgres:17-alpine` (un seul serveur, une base par service, créées par `infra/postgres/init.sql`) et un `redis:7-alpine` pour le stream d'événements `polyshop:events`. Le groupe de consommateurs s'appelle `inventory`.
 
 ```mermaid
 flowchart LR
-  client[Front / client] --> gw[gateway nginx]
+  front[front Vue] --> gw[gateway nginx]
+  client[curl / client] --> gw
   gw --> auth
   gw --> armory
   gw --> cart
@@ -145,6 +147,26 @@ docker compose ps
 - Pour la démo, on met `TURN_MIN_SECONDS=0` (par défaut il faut attendre 30 secondes entre deux fins de tour) : `TURN_MIN_SECONDS=0 docker compose up -d --build --wait`.
 - Pour arrêter : `docker compose down`. Pour effacer aussi les données (Postgres et Redis) : `docker compose down -v`.
 
+## Interface web
+
+Après `docker compose up -d --build --wait`, le front est sur http://localhost:5173. Les pages :
+
+- `/connexion` : connexion et inscription
+- `/arsenal` : catalogue des unités, ajout au panier
+- `/panier` : panier et validation de la commande
+- `/polyvian` : or, unités possédées, commandes
+- `/carte` : carte des territoires, attaques, fin du tour
+
+Pour le développer sans Docker (la stack doit tourner pour l'API) :
+
+```bash
+cd front
+npm install
+npm run dev
+```
+
+L'adresse de l'API se règle avec `VITE_API_URL` (par défaut `http://localhost:8080/api/v1`). Dans Docker, c'est un argument de build de l'image. Les services n'acceptent que les origines de `CORS_ORIGINS` : cette variable doit contenir l'adresse du front (`http://localhost:5173` par défaut).
+
 ## Tester
 
 Chaque service a ses tests, sans Docker (dépôts en mémoire, faux publisher d'événements). Par exemple pour cart :
@@ -161,7 +183,7 @@ C'est la même chose pour `auth`, `armory`, `inventory`, `payment` et `mission`.
 
 ## Intégration continue
 
-Le workflow `.github/workflows/ci.yml` tourne à chaque push sur `main` et à chaque pull request. Pour chacun des 6 services Node (en parallèle), il installe les dépendances, génère le client Prisma, puis lance le lint, le typecheck, les tests et le build. Ensuite, si tout est vert, il construit les images Docker des 6 services et de la gateway (sans les publier).
+Le workflow `.github/workflows/ci.yml` tourne à chaque push sur `main` et à chaque pull request. Pour chacun des 6 services Node (en parallèle), il installe les dépendances, génère le client Prisma, puis lance le lint, le typecheck, les tests et le build. Ensuite, si tout est vert, il construit les images Docker des 6 services, de la gateway et du front (sans les publier).
 
 ## Scénario de démo
 
@@ -263,7 +285,6 @@ Le service du groupe doit écouter sur le port 3000, exposer `/health` et lire l
 - inventory marque un événement dans `processed_events` après le traitement : en cas de crash entre les deux, l'événement peut être rejoué.
 - Si Redis est en panne au moment du checkout, le panier est validé mais l'événement n'est pas publié (l'erreur est loguée).
 - Le combat est simplifié (voir l'ADR 0007) : un seul jet de dé par attaque.
-- Pas de front pour l'instant : on joue avec l'API.
 
 ## Structure du dépôt
 
@@ -276,6 +297,7 @@ Le service du groupe doit écouter sur le port 3000, exposer `/health` et lire l
 ├── payment/         # paiement simulé
 ├── mission/         # territoires, attaques, tours
 ├── gateway/         # nginx (routes, rate limit, request-id)
+├── front/           # interface web Vue (Vite), servie par nginx
 ├── infra/postgres/  # init.sql (création des bases)
 ├── docs/decisions/  # décisions d'architecture (ADR 0001 à 0008)
 ├── scripts/demo.sh  # scénario de démo de bout en bout

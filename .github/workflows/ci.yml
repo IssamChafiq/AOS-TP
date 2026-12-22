@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [auth, armory, cart, inventory, payment, mission, gateway]
+        service: [auth, armory, cart, inventory, payment, mission, gateway, front]
     steps:
       - uses: actions/checkout@v4
       # on construit seulement l'image, sans la pousser
